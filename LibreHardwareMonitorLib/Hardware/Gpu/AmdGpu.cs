@@ -14,6 +14,13 @@ namespace LibreHardwareMonitor.Hardware.Gpu;
 
 internal sealed class AmdGpu : GenericGpu
 {
+    // Control-hub fork: ADL frame metrics fault inside atiadlxx.dll on AMD driver
+    // branch 32.0 (bad free under ntdll!RtlFreeHeap), and the "Fullscreen FPS" sensor
+    // they feed is never read by this product. Disabled outright rather than throttled.
+    // Deliberately static readonly and not const, so the guarded block below still
+    // compiles without unreachable-code warnings.
+    private static readonly bool FrameMetricsEnabled = false;
+
     private readonly AtiAdlxx.ADLAdapterInfo _adapterInfo;
     private readonly IntPtr _context = IntPtr.Zero;
     private readonly Sensor _controlSensor;
@@ -138,7 +145,8 @@ internal sealed class AmdGpu : GenericGpu
             _context = IntPtr.Zero;
         }
 
-        if (AtiAdlxx.ADL_Method_Exists(nameof(AtiAdlxx.ADL2_Adapter_FrameMetrics_Caps)) &&
+        if (FrameMetricsEnabled &&
+            AtiAdlxx.ADL_Method_Exists(nameof(AtiAdlxx.ADL2_Adapter_FrameMetrics_Caps)) &&
             AtiAdlxx.ADL2_Adapter_FrameMetrics_Caps(_context, _adapterInfo.AdapterIndex, ref supported) == AtiAdlxx.ADLStatus.ADL_OK && supported == AtiAdlxx.ADL_TRUE && AtiAdlxx.ADL2_Adapter_FrameMetrics_Start(_context, _adapterInfo.AdapterIndex, 0) == AtiAdlxx.ADLStatus.ADL_OK)
         {
             _frameMetricsStarted = true;

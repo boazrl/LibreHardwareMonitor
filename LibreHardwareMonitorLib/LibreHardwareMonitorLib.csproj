@@ -30,8 +30,10 @@
   <ItemGroup>
     <EmbeddedResource Include="Resources\inpout32.gz" />
     <EmbeddedResource Include="Resources\inpoutx64.gz" />
-    <EmbeddedResource Include="Resources\WinRing0.gz" />
-    <EmbeddedResource Include="Resources\WinRing0x64.gz" />
+    <!-- Control-hub fork: WinRing0.gz / WinRing0x64.gz are deliberately not embedded.
+         Defender detects the extracted driver as VulnerableDriver:WinNT/Winring0, and
+         Ring0.Open() is a no-op here, so nothing would ever extract them. -->
+
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' != 'net472'">
     <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />

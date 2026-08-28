@@ -45,6 +45,22 @@ internal sealed class NvidiaGpu : GenericGpu
     private readonly Sensor[] _temperatures;
     private readonly uint _thermalSensorsMask;
 
+    // Control-hub fork: nvmlDeviceGetPcieThroughput is called twice per update (Rx and Tx)
+    // and is two thirds of all per-poll NVML traffic, but the "GPU PCIe Rx/Tx" sensors it
+    // feeds are read by nothing in the consuming product. nvml.dll is the largest remaining
+    // native fault source in that product (20.5 access violations per 100 uploaded crash
+    // reports, flat across four releases), and within any single driver build essentially
+    // every fault lands on one instruction, so the faulting work is one specific call.
+    // Which of the three per-poll calls that is cannot be determined from the dumps: the
+    // library is obfuscated, exports are dispatch thunks and the fault sits ~964KB deep in
+    // internal code. Removing the two calls whose output has no consumer is therefore both
+    // a free reduction in exposure and the experiment that identifies the culprit - if the
+    // fault rate drops with the call volume it was here, if it stays flat it is in
+    // nvmlDeviceGetPowerUsage, which unlike these does feed a visible reading.
+    // Deliberately static readonly and not const, so the guarded blocks below still compile
+    // without unreachable-code warnings.
+    private static readonly bool PcieThroughputEnabled = false;
+
     public NvidiaGpu(int adapterIndex, NvApi.NvPhysicalGpuHandle handle, NvApi.NvDisplayHandle? displayHandle, ISettings settings)
         : base(GetName(handle),
                new Identifier("gpu-nvidia", adapterIndex.ToString(CultureInfo.InvariantCulture)),
@@ -318,8 +334,11 @@ internal sealed class NvidiaGpu : GenericGpu
             {
                 _powerUsage = new Sensor("GPU Package", 0, SensorType.Power, this, settings);
 
-                _pcieThroughputRx = new Sensor("GPU PCIe Rx", 0, SensorType.Throughput, this, settings);
-                _pcieThroughputTx = new Sensor("GPU PCIe Tx", 1, SensorType.Throughput, this, settings);
+                if (PcieThroughputEnabled)
+                {
+                    _pcieThroughputRx = new Sensor("GPU PCIe Rx", 0, SensorType.Throughput, this, settings);
+                    _pcieThroughputTx = new Sensor("GPU PCIe Tx", 1, SensorType.Throughput, this, settings);
+                }
 
                 if (!Software.OperatingSystem.IsUnix)
                 {
@@ -628,19 +647,22 @@ internal sealed class NvidiaGpu : GenericGpu
                 ActivateSensor(_powerUsage);
             }
 
-            // In MB/s, throughput sensors are passed as in KB/s.
-            uint? rx = NvidiaML.NvmlDeviceGetPcieThroughput(_nvmlDevice.Value, NvidiaML.NvmlPcieUtilCounter.RxBytes);
-            if (rx.HasValue)
+            if (PcieThroughputEnabled)
             {
-                _pcieThroughputRx.Value = rx * 1024;
-                ActivateSensor(_pcieThroughputRx);
-            }
+                // In MB/s, throughput sensors are passed as in KB/s.
+                uint? rx = NvidiaML.NvmlDeviceGetPcieThroughput(_nvmlDevice.Value, NvidiaML.NvmlPcieUtilCounter.RxBytes);
+                if (rx.HasValue)
+                {
+                    _pcieThroughputRx.Value = rx * 1024;
+                    ActivateSensor(_pcieThroughputRx);
+                }
 
-            uint? tx = NvidiaML.NvmlDeviceGetPcieThroughput(_nvmlDevice.Value, NvidiaML.NvmlPcieUtilCounter.TxBytes);
-            if (tx.HasValue)
-            {
-                _pcieThroughputTx.Value = tx * 1024;
-                ActivateSensor(_pcieThroughputTx);
+                uint? tx = NvidiaML.NvmlDeviceGetPcieThroughput(_nvmlDevice.Value, NvidiaML.NvmlPcieUtilCounter.TxBytes);
+                if (tx.HasValue)
+                {
+                    _pcieThroughputTx.Value = tx * 1024;
+                    ActivateSensor(_pcieThroughputTx);
+                }
             }
         }
     }

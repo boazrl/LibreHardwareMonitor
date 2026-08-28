@@ -19,12 +19,19 @@
     <PackageIcon>packageicon.png</PackageIcon>
     <!-- Control-hub fork identity mark. AssemblyVersion is left derived from $(Version)
          so strong-name/binding behavior is unchanged, but FileVersion and
-         InformationalVersion are bumped so any future minidump's module table (or a
-         plain "File version" property check) self-identifies this build — no ring0
-         driver, no AMD FrameMetrics/atiadlxx.dll call — without needing to cross-reference
-         the app's release version against these change notes. -->
-    <FileVersion>0.9.3.1</FileVersion>
-    <InformationalVersion>0.9.3-cthub1+noring0-noframemetrics</InformationalVersion>
+         InformationalVersion are bumped so a plain "File version" property check
+         self-identifies this build — no ring0 driver, no AMD FrameMetrics/atiadlxx.dll
+         call, no NVML PCIe throughput call.
+
+         The original stamp was added expecting it to show up in minidump module tables.
+         It does not: this assembly is managed and not NGen'd, so it never enters the
+         native module table — checked against 465 production dumps, it appears in zero of
+         them. So the stamp is for on-machine identification (file properties, support
+         diagnostics, logs) only; when attributing crash rates to a build, the discriminator
+         is the consuming app's release version. Still bump this on every behavioral change
+         so a machine in hand can be identified. -->
+    <FileVersion>0.9.3.2</FileVersion>
+    <InformationalVersion>0.9.3-cthub2+noring0-noframemetrics-nopcie</InformationalVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Debug'">
     <OutputPath>..\bin\Debug\</OutputPath>

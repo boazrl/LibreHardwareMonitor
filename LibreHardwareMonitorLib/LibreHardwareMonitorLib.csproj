@@ -21,7 +21,7 @@
          so strong-name/binding behavior is unchanged, but FileVersion and
          InformationalVersion are bumped so a plain "File version" property check
          self-identifies this build — no ring0 driver, no AMD FrameMetrics/atiadlxx.dll
-         call, no NVML PCIe throughput call.
+         call, no NVML PCIe throughput call, no NVML per-poll power-usage call.
 
          The original stamp was added expecting it to show up in minidump module tables.
          It does not: this assembly is managed and not NGen'd, so it never enters the
@@ -30,8 +30,8 @@
          diagnostics, logs) only; when attributing crash rates to a build, the discriminator
          is the consuming app's release version. Still bump this on every behavioral change
          so a machine in hand can be identified. -->
-    <FileVersion>0.9.3.2</FileVersion>
-    <InformationalVersion>0.9.3-cthub2+noring0-noframemetrics-nopcie</InformationalVersion>
+    <FileVersion>0.9.3.3</FileVersion>
+    <InformationalVersion>0.9.3-cthub3+noring0-noframemetrics-nopcie-nopower</InformationalVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Debug'">
     <OutputPath>..\bin\Debug\</OutputPath>

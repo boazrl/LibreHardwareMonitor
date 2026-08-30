@@ -61,6 +61,15 @@ internal sealed class NvidiaGpu : GenericGpu
     // without unreachable-code warnings.
     private static readonly bool PcieThroughputEnabled = false;
 
+    // Control-hub fork: removing the two PCIe throughput calls above did not move the fault
+    // rate, which resolves the experiment they were designed to run - the crash is in
+    // nvmlDeviceGetPowerUsage itself, called once per poll. Unlike the PCIe counters this
+    // feeds a real reading ("GPU Package" watts), so this is a feature cost, not a free
+    // removal: NVIDIA users without the elevated helper service lose GPU wattage. GPU Load
+    // ("D3D 3D") is unaffected - it is bound via NvmlDeviceGetPciInfo/GetDeviceIdentifiers at
+    // construction time, which stays untouched; only the per-poll read is gated off.
+    private static readonly bool PowerUsageEnabled = false;
+
     public NvidiaGpu(int adapterIndex, NvApi.NvPhysicalGpuHandle handle, NvApi.NvDisplayHandle? displayHandle, ISettings settings)
         : base(GetName(handle),
                new Identifier("gpu-nvidia", adapterIndex.ToString(CultureInfo.InvariantCulture)),
@@ -332,7 +341,8 @@ internal sealed class NvidiaGpu : GenericGpu
 
             if (_nvmlDevice.HasValue)
             {
-                _powerUsage = new Sensor("GPU Package", 0, SensorType.Power, this, settings);
+                if (PowerUsageEnabled)
+                    _powerUsage = new Sensor("GPU Package", 0, SensorType.Power, this, settings);
 
                 if (PcieThroughputEnabled)
                 {
@@ -640,11 +650,14 @@ internal sealed class NvidiaGpu : GenericGpu
 
         if (NvidiaML.IsAvailable && _nvmlDevice.HasValue)
         {
-            int? result = NvidiaML.NvmlDeviceGetPowerUsage(_nvmlDevice.Value);
-            if (result.HasValue)
+            if (PowerUsageEnabled)
             {
-                _powerUsage.Value = result.Value / 1000f;
-                ActivateSensor(_powerUsage);
+                int? result = NvidiaML.NvmlDeviceGetPowerUsage(_nvmlDevice.Value);
+                if (result.HasValue)
+                {
+                    _powerUsage.Value = result.Value / 1000f;
+                    ActivateSensor(_powerUsage);
+                }
             }
 
             if (PcieThroughputEnabled)

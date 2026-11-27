@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,15 +30,24 @@ internal class MemoryGroup : IGroup, IHardwareChanged
 
     public MemoryGroup(ISettings settings)
     {
+        _hardware.Add(new VirtualMemory(settings));
+        _hardware.Add(new TotalMemory(settings));
+
+        // DIMM detection reads the SMBus through PawnIO. Without it detection can only fail, and a failure
+        // starts a background retry task, so skip it (and the RAMSPDToolkit assembly) altogether.
+        if (PawnIo.PawnIo.IsEnabled)
+            AddDimmsOrStartRetry(settings);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void AddDimmsOrStartRetry(ISettings settings)
+    {
         if (DriverManager.Driver is null || !DriverManager.Driver.IsOpen)
         {
             // Assign implementation of IDriver.
             DriverManager.Driver = new RAMSPDToolkitDriver();
             SMBusManager.UseWMI = false;
         }
-
-        _hardware.Add(new VirtualMemory(settings));
-        _hardware.Add(new TotalMemory(settings));
 
         if (DriverManager.Driver == null || !DriverManager.LoadDriver())
         {

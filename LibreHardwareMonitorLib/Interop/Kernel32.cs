@@ -322,6 +322,29 @@ public class Kernel32
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     internal static extern IntPtr LoadLibrary(string lpFileName);
 
+    [DllImport(DllName, SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "LoadLibraryExW", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern IntPtr LoadLibraryEx(string lpFileName, IntPtr hFile, uint dwFlags);
+
+    private const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800;
+
+    /// <summary>
+    /// Loads a DLL from the Windows system directory only (never the application directory, the current directory,
+    /// PATH or any other copy), resolving its own imports from the system directory too. Returns <see cref="IntPtr.Zero" />
+    /// when it is not there. Callers keep the module loaded for the process lifetime.
+    /// </summary>
+    internal static IntPtr LoadSystemLibrary(string fileName)
+    {
+        try
+        {
+            return LoadLibraryEx(System.IO.Path.Combine(Environment.SystemDirectory, fileName), IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
+        catch (Exception e) when (e is EntryPointNotFoundException or ArgumentException)
+        {
+            return IntPtr.Zero;
+        }
+    }
+
     [DllImport(DllName, ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     internal static extern IntPtr GetProcAddress(IntPtr module, string methodName);

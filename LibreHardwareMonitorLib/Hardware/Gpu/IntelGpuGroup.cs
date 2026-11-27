@@ -23,7 +23,7 @@ internal class IntelGpuGroup : IGroup
             _report.AppendLine("Intel GPU (D3D)");
             _report.AppendLine();
 
-            string[] ids = D3DDisplayDevice.GetDeviceIdentifiers();
+            string[] ids = D3DDisplayDevice.GetDeviceIdentifiers() ?? Array.Empty<string>();
 
             _report.Append("Number of adapters: ");
             _report.AppendLine(ids.Length.ToString(CultureInfo.InvariantCulture));
@@ -62,7 +62,8 @@ internal class IntelGpuGroup : IGroup
                     {
                         // It may seem strange to only use the first cpu here, but in-case we have a multi cpu system with integrated graphics (does that exist?),
                         // we would pick up the multiple device identifiers above and would add one instance for each CPU.
-                        _hardware.Add(new IntelIntegratedGpu(intelCpus[0], deviceId, deviceInfo, settings));
+                        using (VendorLibraries.Enter(VendorLibrary.D3dkmt, VendorStep.Open, i))
+                            _hardware.Add(new IntelIntegratedGpu(intelCpus[0], deviceId, deviceInfo, settings));
                     }
                 }
 

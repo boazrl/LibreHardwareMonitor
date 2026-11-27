@@ -15,6 +15,11 @@ internal static class D3DDisplayDevice
 {
     public static string[] GetDeviceIdentifiers()
     {
+        if (!VendorLibraries.IsEnabled(VendorLibrary.D3dkmt))
+            return null;
+
+        using VendorLibraries.Scope scope = VendorLibraries.Enter(VendorLibrary.D3dkmt, VendorStep.Enumerate);
+
         if (CfgMgr32.CM_Get_Device_Interface_List_Size(out uint size, ref CfgMgr32.GUID_DISPLAY_DEVICE_ARRIVAL, null, CfgMgr32.CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CfgMgr32.CR_SUCCESS)
             return null;
 
@@ -51,9 +56,32 @@ internal static class D3DDisplayDevice
     {
         deviceInfo = new D3DDeviceInfo();
 
+        if (!VendorLibraries.IsEnabled(VendorLibrary.D3dkmt))
+            return false;
+
+        using VendorLibraries.Scope scope = VendorLibraries.Enter(VendorLibrary.D3dkmt, VendorStep.Update);
+
         OpenAdapterFromDeviceName(out uint status, deviceIdentifier, out D3dkmth.D3DKMT_OPENADAPTERFROMDEVICENAME adapter);
         if (status != WinNt.STATUS_SUCCESS)
             return false;
+
+        // Close the adapter on every path: an early return used to leave its handle open, once per call (per poll).
+        try
+        {
+            if (!QueryDeviceInfo(adapter, ref deviceInfo))
+                return false;
+        }
+        finally
+        {
+            CloseAdapter(out status, adapter);
+        }
+
+        return status == WinNt.STATUS_SUCCESS;
+    }
+
+    private static bool QueryDeviceInfo(D3dkmth.D3DKMT_OPENADAPTERFROMDEVICENAME adapter, ref D3DDeviceInfo deviceInfo)
+    {
+        uint status;
 
         GetAdapterType(out status, adapter, out D3dkmth.D3DKMT_ADAPTERTYPE adapterType);
         if (status != WinNt.STATUS_SUCCESS)
@@ -124,8 +152,7 @@ internal static class D3DDisplayDevice
             }
         }
 
-        CloseAdapter(out status, adapter);
-        return status == WinNt.STATUS_SUCCESS;
+        return true;
     }
 
     private static string GetNodeEngineTypeString(D3dkmth.D3DKMT_NODEMETADATA nodeMetaData)

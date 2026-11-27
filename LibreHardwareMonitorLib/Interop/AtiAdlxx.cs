@@ -163,17 +163,15 @@ internal static class AtiAdlxx
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     public static extern ADLStatus ADL2_Adapter_FrameMetrics_Stop(IntPtr context, int adapterIndex, int displayIndex);
 
+    private static IntPtr _module;
+
     public static bool ADL_Method_Exists(string ADL_Method)
     {
-        IntPtr module = Kernel32.LoadLibrary(DllName);
-        if (module != IntPtr.Zero)
-        {
-            bool result = Kernel32.GetProcAddress(module, ADL_Method) != IntPtr.Zero;
-            Kernel32.FreeLibrary(module);
-            return result;
-        }
+        // From the system directory only (as the P/Invokes above), loaded once and kept: no load/free per probe.
+        if (_module == IntPtr.Zero)
+            _module = Kernel32.LoadSystemLibrary(DllName);
 
-        return false;
+        return _module != IntPtr.Zero && Kernel32.GetProcAddress(_module, ADL_Method) != IntPtr.Zero;
     }
 
     public static ADLStatus ADL_Main_Control_Create(int enumConnectedAdapters)

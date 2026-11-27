@@ -70,6 +70,12 @@ internal class IntelIntegratedGpu : GenericGpu
 
     public override void Update()
     {
+        using (VendorLibraries.Enter(VendorLibrary.D3dkmt, VendorStep.Update, -1))
+            UpdateCore();
+    }
+
+    private void UpdateCore()
+    {
         if (D3DDisplayDevice.GetDeviceInfoByIdentifier(_deviceId, out D3DDisplayDevice.D3DDeviceInfo deviceInfo))
         {
             if (_dedicatedMemoryUsage != null)

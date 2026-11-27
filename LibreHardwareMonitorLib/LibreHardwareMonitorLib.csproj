@@ -30,8 +30,8 @@
          diagnostics, logs) only; when attributing crash rates to a build, the discriminator
          is the consuming app's release version. Still bump this on every behavioral change
          so a machine in hand can be identified. -->
-    <FileVersion>0.9.3.3</FileVersion>
-    <InformationalVersion>0.9.3-cthub3+noring0-noframemetrics-nopcie-nopower</InformationalVersion>
+    <FileVersion>0.9.3.4</FileVersion>
+    <InformationalVersion>0.9.3-cthub4+noring0-noinpout-noframemetrics-nopcie-nopower-vendorhook</InformationalVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Debug'">
     <OutputPath>..\bin\Debug\</OutputPath>

@@ -228,12 +228,8 @@ internal static class NvApi
 
     public static bool DllExists()
     {
-        IntPtr module = Kernel32.LoadLibrary(Environment.Is64BitProcess ? DllName64 : DllName);
-        if (module == IntPtr.Zero)
-            return false;
-
-        Kernel32.FreeLibrary(module);
-        return true;
+        // From the system directory only, and kept loaded: the P/Invokes below bind to this same module.
+        return Kernel32.LoadSystemLibrary(Environment.Is64BitProcess ? DllName64 : DllName) != IntPtr.Zero;
     }
 
     internal static int MAKE_NVAPI_VERSION<T>(int ver)

@@ -150,7 +150,7 @@ public class Computer : IComputer
             if (_open && value != _cpuEnabled)
             {
                 if (value)
-                    Add(new CpuGroup(_settings));
+                    Add(NewCpuGroup());
                 else
                     RemoveType<CpuGroup>();
             }
@@ -504,7 +504,7 @@ public class Computer : IComputer
             Add(new MotherboardGroup(_smbios, _settings));
 
         if (_cpuEnabled)
-            Add(new CpuGroup(_settings));
+            Add(NewCpuGroup());
 
         if (_memoryEnabled)
             Add(new MemoryGroup(_settings));
@@ -663,12 +663,24 @@ public class Computer : IComputer
         }
     }
 
+    private CpuGroup NewCpuGroup()
+    {
+        if (!VendorLibraries.IsEnabled(VendorLibrary.Cpu))
+            return null;
+
+        using (VendorLibraries.Enter(VendorLibrary.Cpu, VendorStep.Init))
+            return new CpuGroup(_settings);
+    }
+
     private List<IntelCpu> GetIntelCpus()
     {
         // Create a temporary cpu group if one has not been added.
         lock (_lock)
         {
-            IGroup cpuGroup = _groups.Find(x => x is CpuGroup) ?? new CpuGroup(_settings);
+            IGroup cpuGroup = _groups.Find(x => x is CpuGroup) ?? NewCpuGroup();
+            if (cpuGroup == null)
+                return new List<IntelCpu>();
+
             return cpuGroup.Hardware.Select(x => x as IntelCpu).ToList();
         }
     }

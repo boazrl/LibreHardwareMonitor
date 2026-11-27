@@ -4,8 +4,8 @@
 // All Rights Reserved.
 
 using System;
-using System.IO;
 using System.Runtime.InteropServices;
+using LibreHardwareMonitor.Hardware;
 
 namespace LibreHardwareMonitor.Interop;
 
@@ -17,6 +17,8 @@ internal static class NvidiaML
     private static readonly object _syncRoot = new();
 
     private static IntPtr _windowsDll;
+    private static bool _delegatesReady;
+    private static bool _initAttempted;
 
     private static WindowsNvmlGetHandleDelegate _windowsNvmlDeviceGetHandleByIndex;
     private static WindowsNvmlGetHandleByPciBusIdDelegate _windowsNvmlDeviceGetHandleByPciBusId;
@@ -146,43 +148,48 @@ internal static class NvidiaML
                 return true;
             }
 
-            if (Software.OperatingSystem.IsUnix)
+            if (!VendorLibraries.IsEnabled(VendorLibrary.Nvml))
+                return false;
+
+            // One attempt per Computer.Open(): a PC where nvmlInit fails does not repeat it for every GPU. Close() resets it.
+            if (_initAttempted)
+                return false;
+
+            _initAttempted = true;
+
+            using (VendorLibraries.Enter(VendorLibrary.Nvml, VendorStep.Init))
             {
-                try
-                {
-                    IsAvailable = nvmlInit() == NvmlReturn.Success;
-                }
-                catch (DllNotFoundException)
-                { }
-                catch (EntryPointNotFoundException)
+                if (Software.OperatingSystem.IsUnix)
                 {
                     try
                     {
-                        IsAvailable = nvmlInitLegacy() == NvmlReturn.Success;
+                        IsAvailable = nvmlInit() == NvmlReturn.Success;
                     }
-                    catch (EntryPointNotFoundException)
+                    catch (DllNotFoundException)
                     { }
+                    catch (EntryPointNotFoundException)
+                    {
+                        try
+                        {
+                            IsAvailable = nvmlInitLegacy() == NvmlReturn.Success;
+                        }
+                        catch (EntryPointNotFoundException)
+                        { }
+                    }
                 }
-            }
-            else if (IsNvmlCompatibleWindowsVersion())
-            {
-                // Attempt to load the Nvidia Management Library from the
-                // windows standard search order for applications. This will
-                // help installations that either have the library in
-                // %windir%/system32 or provide their own library
-                _windowsDll = Kernel32.LoadLibrary(WindowsDllName);
-
-                // If there is no dll in the path, then attempt to load it
-                // from program files
-                if (_windowsDll == IntPtr.Zero)
+                else if (IsNvmlCompatibleWindowsVersion())
                 {
-                    string programFilesDirectory = Environment.ExpandEnvironmentVariables("%ProgramW6432%");
-                    string dllPath = Path.Combine(programFilesDirectory, @"NVIDIA Corporation\NVSMI", WindowsDllName);
+                    // The driver installs nvml.dll in the system directory. Load that copy only: a stale copy elsewhere on
+                    // the search path (an old NVSMI folder, PATH, the host's directory) need not match the running driver.
+                    // Loaded once per process and never freed, also when its initialization fails.
+                    if (_windowsDll == IntPtr.Zero)
+                        _windowsDll = Kernel32.LoadSystemLibrary(WindowsDllName);
 
-                    _windowsDll = Kernel32.LoadLibrary(dllPath);
+                    if (_windowsDll != IntPtr.Zero && !_delegatesReady)
+                        _delegatesReady = InitialiseDelegates();
+
+                    IsAvailable = _delegatesReady && (_windowsNvmlInit() == NvmlReturn.Success);
                 }
-
-                IsAvailable = (_windowsDll != IntPtr.Zero) && InitialiseDelegates() && (_windowsNvmlInit() == NvmlReturn.Success);
             }
 
             return IsAvailable;
@@ -262,18 +269,23 @@ internal static class NvidiaML
         {
             if (IsAvailable)
             {
-                if (Software.OperatingSystem.IsUnix)
+                using (VendorLibraries.Enter(VendorLibrary.Nvml, VendorStep.Close))
                 {
-                    nvmlShutdown();
-                }
-                else if (_windowsDll != IntPtr.Zero)
-                {
-                    _windowsNvmlShutdown();
-                    Kernel32.FreeLibrary(_windowsDll);
+                    if (Software.OperatingSystem.IsUnix)
+                    {
+                        nvmlShutdown();
+                    }
+                    else if (_windowsDll != IntPtr.Zero)
+                    {
+                        // Shut NVML down but keep the module loaded (see Initialize).
+                        _windowsNvmlShutdown();
+                    }
                 }
 
                 IsAvailable = false;
             }
+
+            _initAttempted = false;
         }
     }
 

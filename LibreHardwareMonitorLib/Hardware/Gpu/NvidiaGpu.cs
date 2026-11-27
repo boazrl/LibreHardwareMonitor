@@ -334,6 +334,8 @@ internal sealed class NvidiaGpu : GenericGpu
 
         if (NvidiaML.IsAvailable || NvidiaML.Initialize())
         {
+            using VendorLibraries.Scope nvmlOpen = VendorLibraries.Enter(VendorLibrary.Nvml, VendorStep.Open, _adapterIndex);
+
             if (hasBusId)
                 _nvmlDevice = NvidiaML.NvmlDeviceGetHandleByPciBusId($" 0000:{busId:X2}:00.0") ?? NvidiaML.NvmlDeviceGetHandleByIndex(_adapterIndex);
             else
@@ -470,6 +472,12 @@ internal sealed class NvidiaGpu : GenericGpu
     }
 
     public override void Update()
+    {
+        using (VendorLibraries.Enter(VendorLibrary.NvApi, VendorStep.Update, _adapterIndex))
+            UpdateCore();
+    }
+
+    private void UpdateCore()
     {
         if (_d3dDeviceId != null && D3DDisplayDevice.GetDeviceInfoByIdentifier(_d3dDeviceId, out D3DDisplayDevice.D3DDeviceInfo deviceInfo))
         {

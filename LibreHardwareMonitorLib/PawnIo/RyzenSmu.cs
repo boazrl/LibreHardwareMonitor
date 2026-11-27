@@ -81,5 +81,8 @@ public class RyzenSmu
         }
     }
 
+    /// <summary>Gets a value indicating whether the PawnIO module behind this reader is loaded.</summary>
+    public bool IsLoaded => _pawnIO.IsLoaded;
+
     public void Close() => _pawnIO.Close();
 }

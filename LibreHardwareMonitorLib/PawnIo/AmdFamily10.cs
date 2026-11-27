@@ -52,6 +52,9 @@ public class AmdFamily10
         inArray[0] = index;
         eax = 0;
         edx = 0;
+        if (!_pawnIo.IsLoaded)
+            return false;
+
         try
         {
             long[] outArray = _pawnIo.Execute("ioctl_read_msr", inArray, 1);
@@ -68,11 +71,21 @@ public class AmdFamily10
 
     public bool ReadMsr(uint index, out uint eax, out uint edx, GroupAffinity affinity)
     {
+        if (!_pawnIo.IsLoaded)
+        {
+            eax = 0;
+            edx = 0;
+            return false;
+        }
+
         GroupAffinity previousAffinity = ThreadAffinity.Set(affinity);
         bool result = ReadMsr(index, out eax, out edx);
         ThreadAffinity.Set(previousAffinity);
         return result;
     }
+
+    /// <summary>Gets a value indicating whether the PawnIO module behind this reader is loaded.</summary>
+    public bool IsLoaded => _pawnIo.IsLoaded;
 
     public void Close() => _pawnIo.Close();
 }

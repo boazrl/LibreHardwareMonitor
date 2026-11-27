@@ -16,6 +16,9 @@ public class AmdFamily17
         inArray[0] = index;
         eax = 0;
         edx = 0;
+        if (!_pawnIo.IsLoaded)
+            return false;
+
         try
         {
             long[] outArray = _pawnIo.Execute("ioctl_read_msr", inArray, 1);
@@ -35,6 +38,9 @@ public class AmdFamily17
         long[] inArray = new long[1];
         inArray[0] = index;
         eaxedx = 0;
+        if (!_pawnIo.IsLoaded)
+            return false;
+
         try
         {
             long[] outArray = _pawnIo.Execute("ioctl_read_msr", inArray, 1);
@@ -47,6 +53,9 @@ public class AmdFamily17
 
         return true;
     }
+
+    /// <summary>Gets a value indicating whether the PawnIO module behind this reader is loaded.</summary>
+    public bool IsLoaded => _pawnIo.IsLoaded;
 
     public void Close() => _pawnIo.Close();
 }

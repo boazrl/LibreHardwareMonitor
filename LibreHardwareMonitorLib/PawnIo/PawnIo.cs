@@ -62,30 +62,16 @@ public class PawnIo
         IsClosed: false
     };
 
-    internal static unsafe PawnIo LoadModuleFromResource(Assembly assembly, string resourceName)
+    /// <summary>
+    /// Gets a value indicating whether this build may open the PawnIO device. Always <see langword="false" />:
+    /// this build ships without the PawnIO modules and never opens <c>\?\GLOBALROOT\Device\PawnIO</c>, so every
+    /// module reports "not loaded" and its readers report failure, the same as when PawnIO is not installed.
+    /// </summary>
+    public static bool IsEnabled => false;
+
+    internal static PawnIo LoadModuleFromResource(Assembly assembly, string resourceName)
     {
-        SafeFileHandle handle = PInvoke.CreateFile(@"\\?\GLOBALROOT\Device\PawnIO",
-                                                   (uint)FileAccess.ReadWrite,
-                                                   FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE,
-                                                   null,
-                                                   FILE_CREATION_DISPOSITION.OPEN_EXISTING,
-                                                   FILE_FLAGS_AND_ATTRIBUTES.FILE_ATTRIBUTE_NORMAL,
-                                                   null);
-
-        if (handle.IsInvalid)
-            return new PawnIo(null);
-
-        using Stream stream = assembly.GetManifestResourceStream(resourceName);
-        using MemoryStream memory = new();
-        stream.CopyTo(memory);
-        byte[] bin = memory.ToArray();
-
-        fixed (byte* pIn = bin)
-        {
-            if (PInvoke.DeviceIoControl((HANDLE)handle.DangerousGetHandle(), (uint)ControlCode.LoadBinary, pIn, (uint)bin.Length, null, 0u, null, null))
-                return new PawnIo(handle);
-        }
-
+        // Kernel access is switched off in this build: no device handle, no module upload.
         return new PawnIo(null);
     }
 

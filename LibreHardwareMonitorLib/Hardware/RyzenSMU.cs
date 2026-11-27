@@ -157,6 +157,13 @@ internal class RyzenSMU
         {
             _ryzenSmu = new RyzenSmu();
 
+            // Without the SMU module every read returns zeros; do not take the PCI bus mutex for them.
+            if (!_ryzenSmu.IsLoaded)
+            {
+                _supportedCPU = false;
+                return;
+            }
+
             _cpuCodeName = (CpuCodeName)_ryzenSmu.GetCodeName();
 
             _ryzenSmu.ResolvePmTable(out _pmTableVersion, out _dramBaseAddr);

@@ -38,6 +38,11 @@ internal sealed class NvidiaGpu : GenericGpu
     private readonly Sensor _memoryUsed;
     private readonly Sensor _memoryLoad;
     private readonly NvidiaML.NvmlDevice? _nvmlDevice;
+    // nvmlDeviceGetPcieThroughput (Rx and Tx, two calls per update) is switched off in this build; it only
+    // feeds the "GPU PCIe Rx/Tx" sensors. Deliberately static readonly and not const, so the guarded blocks
+    // below still compile without unreachable-code warnings.
+    private static readonly bool PcieThroughputEnabled = false;
+
     private readonly Sensor _pcieThroughputRx;
     private readonly Sensor _pcieThroughputTx;
     private readonly Sensor[] _powers;
@@ -343,8 +348,11 @@ internal sealed class NvidiaGpu : GenericGpu
             {
                 _powerUsage = new Sensor("GPU Package", 0, SensorType.Power, this, settings);
 
-                _pcieThroughputRx = new Sensor("GPU PCIe Rx", 0, SensorType.Throughput, this, settings);
-                _pcieThroughputTx = new Sensor("GPU PCIe Tx", 1, SensorType.Throughput, this, settings);
+                if (PcieThroughputEnabled)
+                {
+                    _pcieThroughputRx = new Sensor("GPU PCIe Rx", 0, SensorType.Throughput, this, settings);
+                    _pcieThroughputTx = new Sensor("GPU PCIe Tx", 1, SensorType.Throughput, this, settings);
+                }
 
                 if (!Software.OperatingSystem.IsUnix)
                 {
@@ -733,19 +741,22 @@ internal sealed class NvidiaGpu : GenericGpu
                 ActivateSensor(_powerUsage);
             }
 
-            // In MB/s, throughput sensors are passed as in KB/s.
-            uint? rx = NvidiaML.NvmlDeviceGetPcieThroughput(_nvmlDevice.Value, NvidiaML.NvmlPcieUtilCounter.RxBytes);
-            if (rx.HasValue)
+            if (PcieThroughputEnabled)
             {
-                _pcieThroughputRx.Value = rx * 1024;
-                ActivateSensor(_pcieThroughputRx);
-            }
+                // In MB/s, throughput sensors are passed as in KB/s.
+                uint? rx = NvidiaML.NvmlDeviceGetPcieThroughput(_nvmlDevice.Value, NvidiaML.NvmlPcieUtilCounter.RxBytes);
+                if (rx.HasValue)
+                {
+                    _pcieThroughputRx.Value = rx * 1024;
+                    ActivateSensor(_pcieThroughputRx);
+                }
 
-            uint? tx = NvidiaML.NvmlDeviceGetPcieThroughput(_nvmlDevice.Value, NvidiaML.NvmlPcieUtilCounter.TxBytes);
-            if (tx.HasValue)
-            {
-                _pcieThroughputTx.Value = tx * 1024;
-                ActivateSensor(_pcieThroughputTx);
+                uint? tx = NvidiaML.NvmlDeviceGetPcieThroughput(_nvmlDevice.Value, NvidiaML.NvmlPcieUtilCounter.TxBytes);
+                if (tx.HasValue)
+                {
+                    _pcieThroughputTx.Value = tx * 1024;
+                    ActivateSensor(_pcieThroughputTx);
+                }
             }
         }
 

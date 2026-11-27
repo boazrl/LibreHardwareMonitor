@@ -43,6 +43,11 @@ internal sealed class NvidiaGpu : GenericGpu
     // below still compile without unreachable-code warnings.
     private static readonly bool PcieThroughputEnabled = false;
 
+    // The per-update nvmlDeviceGetPowerUsage call is switched off in this build; it only feeds the
+    // "GPU Package" power sensor. Sensor construction, NVML initialization and the PCI info lookup that binds
+    // the D3D load sensors are unchanged.
+    private static readonly bool PowerUsageEnabled = false;
+
     private readonly Sensor _pcieThroughputRx;
     private readonly Sensor _pcieThroughputTx;
     private readonly Sensor[] _powers;
@@ -346,7 +351,8 @@ internal sealed class NvidiaGpu : GenericGpu
 
             if (_nvmlDevice.HasValue)
             {
-                _powerUsage = new Sensor("GPU Package", 0, SensorType.Power, this, settings);
+                if (PowerUsageEnabled)
+                    _powerUsage = new Sensor("GPU Package", 0, SensorType.Power, this, settings);
 
                 if (PcieThroughputEnabled)
                 {
@@ -734,11 +740,14 @@ internal sealed class NvidiaGpu : GenericGpu
 
         if (NvidiaML.IsAvailable && _nvmlDevice.HasValue)
         {
-            int? result = NvidiaML.NvmlDeviceGetPowerUsage(_nvmlDevice.Value);
-            if (result.HasValue)
+            if (PowerUsageEnabled)
             {
-                _powerUsage.Value = result.Value / 1000f;
-                ActivateSensor(_powerUsage);
+                int? result = NvidiaML.NvmlDeviceGetPowerUsage(_nvmlDevice.Value);
+                if (result.HasValue)
+                {
+                    _powerUsage.Value = result.Value / 1000f;
+                    ActivateSensor(_powerUsage);
+                }
             }
 
             if (PcieThroughputEnabled)

@@ -18,9 +18,15 @@ internal static class IntelGcl
 
     private const string DllName = "ControlLib.dll";
 
+    // Intel Graphics Control Library support is switched off in this build: ControlLib.dll is never loaded
+    // (not even probed with LoadLibrary), ctlInit is never called, and Intel GPUs are read through the D3D
+    // path only. Deliberately static readonly and not const, so the guarded code still compiles without
+    // unreachable-code warnings.
+    private static readonly bool Enabled = false;
+
     static IntelGcl()
     {
-        IsAvailable = GclMethodExists(nameof(ctlInit)) && GclMethodExists(nameof(ctlEnumerateDevices));
+        IsAvailable = Enabled && GclMethodExists(nameof(ctlInit)) && GclMethodExists(nameof(ctlEnumerateDevices));
     }
 
     public enum ctl_data_type_t
@@ -226,7 +232,7 @@ internal static class IntelGcl
 
     public static bool Initialize()
     {
-        if (!IsAvailable)
+        if (!Enabled || !IsAvailable)
             return false;
 
         if (IsInitialized)

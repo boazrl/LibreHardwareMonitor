@@ -22,6 +22,11 @@
     <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- Fork identity. AssemblyVersion stays derived from $(Version); FileVersion and
+         InformationalVersion name this build so a file-properties check or a log line can tell it
+         apart from an unmodified upstream DLL. Bump both on every behavioral change. -->
+    <FileVersion>0.9.6.1</FileVersion>
+    <InformationalVersion>0.9.6-cthub1+nopawnio-noigcl-nodimm-noframemetrics-nopcie-nopower</InformationalVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(BuildOnlyRefs)'=='true'">

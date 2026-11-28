@@ -5,7 +5,7 @@
 
 using System.Diagnostics;
 using System.Text;
-using LibreHardwareMonitor.PawnIo;
+using LibreHardwareMonitor.LowLevel;
 
 namespace LibreHardwareMonitor.Hardware.Motherboard.Lpc.EC;
 

@@ -7,7 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using LibreHardwareMonitor.PawnIo;
+using LibreHardwareMonitor.LowLevel;
 
 namespace LibreHardwareMonitor.Hardware.Cpu;
 
@@ -141,7 +141,7 @@ internal sealed class Amd17Cpu : AmdCpu
             _avgClockEffcetive = new Sensor("Cores (Average Effective)", _cpu._sensorTypeIndex[SensorType.Clock]++, SensorType.Clock, _cpu, _cpu._settings);
 
             _cpu.ActivateSensor(_packagePower);
-            // Both averages come from MSR reads; without the PawnIO module they can only read 0.
+            // Both averages come from MSR reads; without kernel access (not in this build) they can only read 0.
             if (_cpu._pawnModule.IsLoaded)
             {
                 _cpu.ActivateSensor(_avgClock);
@@ -654,7 +654,7 @@ internal sealed class Amd17Cpu : AmdCpu
 
             cpu.ActivateSensor(_clock);
 
-            // The effective clock comes from the MPERF/APERF MSRs; without the PawnIO module it can only read 0.
+            // The effective clock comes from the MPERF/APERF MSRs; without kernel access (not in this build) it can only read 0.
             if (cpu._pawnModule.IsLoaded)
                 cpu.ActivateSensor(_clockEffective);
             cpu.ActivateSensor(_multiplier);

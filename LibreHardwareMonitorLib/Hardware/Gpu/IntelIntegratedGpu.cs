@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Interop;
-using LibreHardwareMonitor.PawnIo;
+using LibreHardwareMonitor.LowLevel;
 using Microsoft.Win32;
 
 namespace LibreHardwareMonitor.Hardware.Gpu;

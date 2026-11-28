@@ -5,7 +5,7 @@
 
 using System.Diagnostics;
 using System.Threading;
-using LibreHardwareMonitor.PawnIo;
+using LibreHardwareMonitor.LowLevel;
 
 namespace LibreHardwareMonitor.Hardware.Motherboard.Lpc.EC;
 

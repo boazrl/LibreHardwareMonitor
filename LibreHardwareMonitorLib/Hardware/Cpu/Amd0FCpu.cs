@@ -5,7 +5,7 @@
 // All Rights Reserved.
 
 using System.Threading;
-using LibreHardwareMonitor.PawnIo;
+using LibreHardwareMonitor.LowLevel;
 
 namespace LibreHardwareMonitor.Hardware.Cpu;
 

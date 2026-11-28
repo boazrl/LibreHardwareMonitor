@@ -6,7 +6,7 @@
 
 using System;
 using System.Threading;
-using LibreHardwareMonitor.PawnIo;
+using LibreHardwareMonitor.LowLevel;
 
 namespace LibreHardwareMonitor.Hardware.Motherboard.Lpc;
 

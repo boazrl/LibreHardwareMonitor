@@ -8,13 +8,13 @@ namespace LibreHardwareMonitor.Hardware.Motherboard.Lpc;
 
 internal class LpcPort
 {
-    private PawnIo.LpcIo _pawnModule;
+    private LowLevel.LpcIo _pawnModule;
 
     public LpcPort(ushort registerPort, ushort valuePort)
     {
         RegisterPort = registerPort;
         ValuePort = valuePort;
-        _pawnModule = new PawnIo.LpcIo();
+        _pawnModule = new LowLevel.LpcIo();
         _pawnModule.SelectSlot(registerPort == 0x2e ? 0 : 1);
     }
 

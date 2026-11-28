@@ -6,6 +6,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using LibreHardwareMonitor.Hardware;
 using Windows.Win32;
 
 namespace LibreHardwareMonitor.Interop;
@@ -18,6 +19,8 @@ internal static class NvidiaML
     private static readonly object _syncRoot = new();
 
     private static FreeLibrarySafeHandle _windowsDll;
+    private static bool _delegatesReady;
+    private static bool _initAttempted;
 
     private static WindowsNvmlGetHandleDelegate _windowsNvmlDeviceGetHandleByIndex;
     private static WindowsNvmlGetHandleByPciBusIdDelegate _windowsNvmlDeviceGetHandleByPciBusId;
@@ -147,6 +150,17 @@ internal static class NvidiaML
                 return true;
             }
 
+            if (!VendorLibraries.IsEnabled(VendorLibrary.Nvml))
+                return false;
+
+            // One attempt per Computer.Open(): a PC where nvmlInit fails does not repeat it for every GPU. Close() resets it.
+            if (_initAttempted)
+                return false;
+
+            _initAttempted = true;
+
+            using VendorLibraries.Scope init = VendorLibraries.Enter(VendorLibrary.Nvml, VendorStep.Init);
+
             if (Software.OperatingSystem.IsUnix)
             {
                 try
@@ -167,23 +181,16 @@ internal static class NvidiaML
             }
             else if (IsNvmlCompatibleWindowsVersion())
             {
-                // Attempt to load the Nvidia Management Library from the
-                // windows standard search order for applications. This will
-                // help installations that either have the library in
-                // %windir%/system32 or provide their own library
-                _windowsDll = PInvoke.LoadLibrary(WindowsDllName);
+                // The driver installs nvml.dll in the system directory. Load that copy only: a stale copy elsewhere on
+                // the search path (an old NVSMI folder, PATH, the host's directory) need not match the running driver.
+                // Loaded once per process and never freed (the handle does not own it), also when initialization fails.
+                if (_windowsDll == null || _windowsDll.IsInvalid)
+                    _windowsDll = new FreeLibrarySafeHandle(SystemLibrary.Load(WindowsDllName), false);
 
-                // If there is no dll in the path, then attempt to load it
-                // from program files
-                if (_windowsDll.IsInvalid)
-                {
-                    string programFilesDirectory = Environment.ExpandEnvironmentVariables("%ProgramW6432%");
-                    string dllPath = Path.Combine(programFilesDirectory, @"NVIDIA Corporation\NVSMI", WindowsDllName);
+                if (!_windowsDll.IsInvalid && !_delegatesReady)
+                    _delegatesReady = InitialiseDelegates();
 
-                    _windowsDll = PInvoke.LoadLibrary(dllPath);
-                }
-
-                IsAvailable = !_windowsDll.IsInvalid && InitialiseDelegates() && (_windowsNvmlInit() == NvmlReturn.Success);
+                IsAvailable = _delegatesReady && (_windowsNvmlInit() == NvmlReturn.Success);
             }
 
             return IsAvailable;
@@ -263,18 +270,23 @@ internal static class NvidiaML
         {
             if (IsAvailable)
             {
-                if (Software.OperatingSystem.IsUnix)
+                using (VendorLibraries.Enter(VendorLibrary.Nvml, VendorStep.Close))
                 {
-                    nvmlShutdown();
-                }
-                else if (!_windowsDll.IsInvalid)
-                {
-                    _windowsNvmlShutdown();
-                    _windowsDll.Dispose();
+                    if (Software.OperatingSystem.IsUnix)
+                    {
+                        nvmlShutdown();
+                    }
+                    else if (!_windowsDll.IsInvalid)
+                    {
+                        // Shut NVML down but keep the module loaded (see Initialize).
+                        _windowsNvmlShutdown();
+                    }
                 }
 
                 IsAvailable = false;
             }
+
+            _initAttempted = false;
         }
     }
 

@@ -179,17 +179,15 @@ internal static class AtiAdlxx
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     public static extern ADLStatus ADL2_Adapter_MemoryInfoX4_Get(IntPtr context, int adapterIndex, out ADLMemoryInfoX4 memoryInfo);
 
+    private static IntPtr _module;
+
     public static bool ADL_Method_Exists(string ADL_Method)
     {
-        FreeLibrarySafeHandle module = PInvoke.LoadLibrary(DllName);
-        if (!module.IsInvalid)
-        {
-            bool result = PInvoke.GetProcAddress(module, ADL_Method) != IntPtr.Zero;
-            module.Dispose();
-            return result;
-        }
+        // From the system directory only (as the P/Invokes above), loaded once and kept: no load/free per probe.
+        if (_module == IntPtr.Zero)
+            _module = SystemLibrary.Load(DllName);
 
-        return false;
+        return SystemLibrary.GetProcAddress(_module, ADL_Method) != IntPtr.Zero;
     }
 
     public static ADLStatus ADL2_Adapter_AdapterInfo_Get(ref IntPtr context, ADLAdapterInfo[] info)

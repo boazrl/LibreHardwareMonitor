@@ -256,12 +256,8 @@ internal static class NvApi
 
     public static bool DllExists()
     {
-        FreeLibrarySafeHandle module = PInvoke.LoadLibrary(Environment.Is64BitProcess ? DllName64 : DllName);
-        if (module.IsInvalid)
-            return false;
-
-        module.Dispose();
-        return true;
+        // From the system directory only, and kept loaded: the P/Invokes below bind to this same module.
+        return SystemLibrary.Load(Environment.Is64BitProcess ? DllName64 : DllName) != IntPtr.Zero;
     }
 
     internal static int MAKE_NVAPI_VERSION<T>(int ver)

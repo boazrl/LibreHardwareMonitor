@@ -22,9 +22,14 @@ internal class AmdGpuGroup : IGroup
 
     public AmdGpuGroup(ISettings settings)
     {
+        _status = AtiAdlxx.ADLStatus.ADL_ERR;
+        if (!VendorLibraries.IsEnabled(VendorLibrary.Adl))
+            return;
+
         try
         {
-            _status = AtiAdlxx.ADL2_Main_Control_Create(AtiAdlxx.Main_Memory_Alloc, 1, ref _context);
+            using (VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Init))
+                _status = AtiAdlxx.ADL2_Main_Control_Create(AtiAdlxx.Main_Memory_Alloc, 1, ref _context);
 
             _report.AppendLine("AMD Display Library");
             _report.AppendLine();
@@ -43,6 +48,8 @@ internal class AmdGpuGroup : IGroup
 
                 if (numberOfAdapters > 0)
                 {
+                    using VendorLibraries.Scope enumerate = VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Enumerate);
+
                     List<AmdGpu> potentialHardware = new();
 
                     AtiAdlxx.ADLAdapterInfo[] adapterInfo = new AtiAdlxx.ADLAdapterInfo[numberOfAdapters];
@@ -114,6 +121,8 @@ internal class AmdGpuGroup : IGroup
                             if (!string.IsNullOrEmpty(adapterInfo[i].UDID) && adapterInfo[i].VendorID == AtiAdlxx.ATI_VENDOR_ID &&
                                 !IsAlreadyAdded(adapterInfo[i].BusNumber, adapterInfo[i].DeviceNumber))
                             {
+                                using VendorLibraries.Scope open = VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Open, adapterInfo[i].AdapterIndex);
+
                                 if (sensorsSupported > 0)
                                 {
                                     _hardware.Add(new AmdGpu(_context, adapterInfo[i], gcnInfo, settings));
@@ -168,6 +177,10 @@ internal class AmdGpuGroup : IGroup
 
     public void Close()
     {
+        if (_status != AtiAdlxx.ADLStatus.ADL_OK && _hardware.Count == 0)
+            return;
+
+        using VendorLibraries.Scope close = VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Close);
         try
         {
             foreach (AmdGpu gpu in _hardware)

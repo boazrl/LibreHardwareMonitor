@@ -29,7 +29,8 @@ internal class IntelGpuGroup : IGroup
             {
                 if (IntelGcl.IsAvailable)
                 {
-                    gclInitialized = IntelGcl.Initialize();
+                    using (VendorLibraries.Enter(VendorLibrary.Igcl, VendorStep.Init))
+                        gclInitialized = IntelGcl.Initialize();
                 }
             }
             catch (Exception ex)
@@ -49,7 +50,9 @@ internal class IntelGpuGroup : IGroup
             {
                 try
                 {
-                    var handles = IntelGcl.GetDeviceHandles();
+                    IntelGcl.ctl_device_adapter_handle_t[] handles;
+                    using (VendorLibraries.Enter(VendorLibrary.Igcl, VendorStep.Enumerate))
+                        handles = IntelGcl.GetDeviceHandles();
                     _report.Append("Device handles found: ");
                     _report.AppendLine(handles.Length.ToString(CultureInfo.InvariantCulture));
 
@@ -73,7 +76,9 @@ internal class IntelGpuGroup : IGroup
                                 continue;
                             }
 
-                            var gpu = new IntelDiscreteGpu(handle, settings);
+                            IntelDiscreteGpu gpu;
+                            using (VendorLibraries.Enter(VendorLibrary.Igcl, VendorStep.Open))
+                                gpu = new IntelDiscreteGpu(handle, settings);
                             if (gpu.IsValid)
                             {
                                 _report.Append("Discrete GPU: ");
@@ -111,7 +116,7 @@ internal class IntelGpuGroup : IGroup
                 _report.AppendLine("Intel GPU (D3D - Integrated)");
                 _report.AppendLine();
 
-                string[] ids = D3DDisplayDevice.GetDeviceIdentifiers();
+                string[] ids = D3DDisplayDevice.GetDeviceIdentifiers() ?? Array.Empty<string>();
 
                 _report.Append("Number of D3D adapters: ");
                 _report.AppendLine(ids.Length.ToString(CultureInfo.InvariantCulture));
@@ -150,7 +155,8 @@ internal class IntelGpuGroup : IGroup
                         {
                             // It may seem strange to only use the first cpu here, but in-case we have a multi cpu system with integrated graphics (does that exist?),
                             // we would pick up the multiple device identifiers above and would add one instance for each CPU.
-                            _hardware.Add(new IntelIntegratedGpu(intelCpus[0], deviceId, deviceInfo, settings));
+                            using (VendorLibraries.Enter(VendorLibrary.D3dkmt, VendorStep.Open, i))
+                                _hardware.Add(new IntelIntegratedGpu(intelCpus[0], deviceId, deviceInfo, settings));
                         }
                     }
 
@@ -177,7 +183,8 @@ internal class IntelGpuGroup : IGroup
         {
             if (IntelGcl.IsInitialized)
             {
-                IntelGcl.Cleanup();
+                using (VendorLibraries.Enter(VendorLibrary.Igcl, VendorStep.Close))
+                    IntelGcl.Cleanup();
             }
         }
         catch

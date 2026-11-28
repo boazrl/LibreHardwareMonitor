@@ -18,11 +18,21 @@ internal class NvidiaGroup : IGroup
 
     public NvidiaGroup(ISettings settings)
     {
-        NvApi.Initialize();
+        if (!VendorLibraries.IsEnabled(VendorLibrary.NvApi))
+            return;
+
+        using (VendorLibraries.Enter(VendorLibrary.NvApi, VendorStep.Init))
+            NvApi.Initialize();
 
         if (!NvApi.IsAvailable)
             return;
 
+        using (VendorLibraries.Enter(VendorLibrary.NvApi, VendorStep.Enumerate))
+            Enumerate(settings);
+    }
+
+    private void Enumerate(ISettings settings)
+    {
         _report.AppendLine("NvApi");
         _report.AppendLine();
 
@@ -80,7 +90,8 @@ internal class NvidiaGroup : IGroup
         for (int i = 0; i < count; i++)
         {
             displayHandles.TryGetValue(handles[i], out NvApi.NvDisplayHandle displayHandle);
-            _hardware.Add(new NvidiaGpu(i, handles[i], displayHandle, settings));
+            using (VendorLibraries.Enter(VendorLibrary.NvApi, VendorStep.Open, i))
+                _hardware.Add(new NvidiaGpu(i, handles[i], displayHandle, settings));
         }
 
         _report.AppendLine();
@@ -95,8 +106,11 @@ internal class NvidiaGroup : IGroup
 
     public void Close()
     {
-        foreach (Hardware gpu in _hardware)
-            gpu.Close();
+        for (int i = 0; i < _hardware.Count; i++)
+        {
+            using (VendorLibraries.Enter(VendorLibrary.NvApi, VendorStep.Close, i))
+                _hardware[i].Close();
+        }
 
         NvidiaML.Close();
     }

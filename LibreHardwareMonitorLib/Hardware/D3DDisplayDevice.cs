@@ -18,6 +18,11 @@ internal static class D3DDisplayDevice
 {
     public static unsafe string[] GetDeviceIdentifiers()
     {
+        if (!VendorLibraries.IsEnabled(VendorLibrary.D3dkmt))
+            return null;
+
+        using VendorLibraries.Scope scope = VendorLibraries.Enter(VendorLibrary.D3dkmt, VendorStep.Enumerate);
+
         if (PInvoke.CM_Get_Device_Interface_List_Size(out uint size, PInvoke.GUID_DISPLAY_DEVICE_ARRIVAL, null, CM_GET_DEVICE_INTERFACE_LIST_FLAGS.CM_GET_DEVICE_INTERFACE_LIST_PRESENT) !=
             CONFIGRET.CR_SUCCESS)
             return null;
@@ -61,11 +66,32 @@ internal static class D3DDisplayDevice
     {
         deviceInfo = new D3DDeviceInfo();
 
+        if (!VendorLibraries.IsEnabled(VendorLibrary.D3dkmt))
+            return false;
+
+        using VendorLibraries.Scope scope = VendorLibraries.Enter(VendorLibrary.D3dkmt, VendorStep.Update);
+
         OpenAdapterFromDeviceName(out NTSTATUS status, deviceIdentifier, out D3DKMT_OPENADAPTERFROMDEVICENAME adapter);
         if (status != NTSTATUS.STATUS_SUCCESS)
             return false;
 
-        GetAdapterType(out status, adapter, out D3DKMT_ADAPTERTYPE adapterType);
+        // Close the adapter on every path: an early return used to leave its handle open, once per call (per poll).
+        try
+        {
+            if (!QueryDeviceInfo(adapter, ref deviceInfo))
+                return false;
+        }
+        finally
+        {
+            CloseAdapter(out status, adapter);
+        }
+
+        return status == NTSTATUS.STATUS_SUCCESS;
+    }
+
+    private static bool QueryDeviceInfo(D3DKMT_OPENADAPTERFROMDEVICENAME adapter, ref D3DDeviceInfo deviceInfo)
+    {
+        GetAdapterType(out NTSTATUS status, adapter, out D3DKMT_ADAPTERTYPE adapterType);
         if (status != NTSTATUS.STATUS_SUCCESS)
             return false;
 
@@ -135,8 +161,7 @@ internal static class D3DDisplayDevice
             }
         }
 
-        CloseAdapter(out status, adapter);
-        return status == NTSTATUS.STATUS_SUCCESS;
+        return true;
     }
 
     private static string GetNodeEngineTypeString(D3DKMT_NODEMETADATA nodeMetaData)

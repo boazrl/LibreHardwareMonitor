@@ -240,6 +240,12 @@ internal sealed class IntelDiscreteGpu : GenericGpu
 
     public override void Update()
     {
+        using (VendorLibraries.Enter(VendorLibrary.Igcl, VendorStep.Update))
+            UpdateCore();
+    }
+
+    private void UpdateCore()
+    {
         if (!IsValid)
             return;
 

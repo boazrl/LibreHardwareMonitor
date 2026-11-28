@@ -111,6 +111,12 @@ internal class IntelIntegratedGpu : GenericGpu
 
     public override void Update()
     {
+        using (VendorLibraries.Enter(VendorLibrary.D3dkmt, VendorStep.Update, -1))
+            UpdateCore();
+    }
+
+    private void UpdateCore()
+    {
         // Update IGCL telemetry (temperature, clock, voltage).
         if (_igclHandle.HasValue && (_gtCoresTemperature != null || _gpuClockFrequency != null || _gpuVoltage != null))
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using LibreHardwareMonitor.Hardware;
 using Windows.Win32;
 
 namespace LibreHardwareMonitor.Interop;
@@ -18,16 +19,11 @@ internal static class IntelGcl
 
     private const string DllName = "ControlLib.dll";
 
-    // Intel Graphics Control Library support is switched off in this build: ControlLib.dll is never loaded
-    // (not even probed with LoadLibrary), ctlInit is never called, and Intel GPUs are read through the D3D
-    // path only. Deliberately static readonly and not const, so the guarded code still compiles without
-    // unreachable-code warnings.
-    private static readonly bool Enabled = false;
-
-    static IntelGcl()
-    {
-        IsAvailable = Enabled && GclMethodExists(nameof(ctlInit)) && GclMethodExists(nameof(ctlEnumerateDevices));
-    }
+    // Intel Graphics Control Library support is behind VendorLibraries (VendorLibrary.Igcl, off by default): while it
+    // is off, ControlLib.dll is never loaded (not even probed), ctlInit is never called, and Intel GPUs are read
+    // through the D3D path only. When it is on, the DLL is loaded from the system directory only and kept loaded.
+    private static IntPtr _module;
+    private static bool? _available;
 
     public enum ctl_data_type_t
     {
@@ -169,7 +165,17 @@ internal static class IntelGcl
     public static ctl_api_handle_t ApiHandle { get; private set; }
 
     // Public interface
-    public static bool IsAvailable { get; private set; }
+    public static bool IsAvailable
+    {
+        get
+        {
+            if (!VendorLibraries.IsEnabled(VendorLibrary.Igcl))
+                return false;
+
+            _available ??= GclMethodExists(nameof(ctlInit)) && GclMethodExists(nameof(ctlEnumerateDevices));
+            return _available.Value;
+        }
+    }
 
     public static bool IsInitialized { get; private set; }
 
@@ -220,19 +226,15 @@ internal static class IntelGcl
 
     private static bool GclMethodExists(string gclMethod)
     {
-        using FreeLibrarySafeHandle module = PInvoke.LoadLibrary(DllName);
-        if (!module.IsInvalid)
-        {
-            bool result = PInvoke.GetProcAddress(module, gclMethod) != IntPtr.Zero;
-            return result;
-        }
+        if (_module == IntPtr.Zero)
+            _module = SystemLibrary.Load(DllName);
 
-        return false;
+        return SystemLibrary.GetProcAddress(_module, gclMethod) != IntPtr.Zero;
     }
 
     public static bool Initialize()
     {
-        if (!Enabled || !IsAvailable)
+        if (!IsAvailable)
             return false;
 
         if (IsInitialized)

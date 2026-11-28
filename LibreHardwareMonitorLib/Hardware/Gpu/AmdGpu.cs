@@ -193,8 +193,10 @@ internal sealed class AmdGpu : GenericGpu
                 AtiAdlxx.ADLStatus.ADL_OK == AtiAdlxx.ADL2_Device_PMLog_Device_Create(_context, _adapterInfo.AdapterIndex, ref _device) &&
                 AtiAdlxx.ADLStatus.ADL_OK == AtiAdlxx.ADL2_Adapter_PMLog_Support_Get(_context, _adapterInfo.AdapterIndex, ref _adlPMLogSupportInfo))
             {
+                // Bounded: a support list without its terminator must not throw out of the constructor (and Open()).
                 int i = 0;
-                while (_adlPMLogSupportInfo.usSensors[i] != (ushort)AtiAdlxx.ADLPMLogSensors.ADL_SENSOR_MAXTYPES)
+                int last = Math.Min(_adlPMLogSupportInfo.usSensors.Length, _adlPMLogStartInput.usSensors.Length) - 1;
+                while (i < last && _adlPMLogSupportInfo.usSensors[i] != (ushort)AtiAdlxx.ADLPMLogSensors.ADL_SENSOR_MAXTYPES)
                 {
                     _adlPMLogStartInput.usSensors[i] = _adlPMLogSupportInfo.usSensors[i];
                     i++;

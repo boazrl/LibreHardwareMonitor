@@ -49,6 +49,8 @@ internal class CpuGroup : IGroup
                         case 0x16:
                             // TODO: https://github.com/namazso/PawnIO.Modules/issues/32
                             //_hardware.Add(new Amd10Cpu(index, coreThreads, settings));
+                            // Until then, keep the CPU itself (name, load) as every other unsupported family does.
+                            _hardware.Add(new GenericCpu(index, coreThreads, settings));
                             break;
                         case 0x17:
                         case 0x19:

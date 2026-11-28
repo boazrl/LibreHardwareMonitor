@@ -327,6 +327,8 @@ public class Kernel32
     private static extern IntPtr LoadLibraryEx(string lpFileName, IntPtr hFile, uint dwFlags);
 
     private const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800;
+    private const uint LOAD_WITH_ALTERED_SEARCH_PATH = 0x00000008;
+    private const int ERROR_INVALID_PARAMETER = 87;
 
     /// <summary>
     /// Loads a DLL from the Windows system directory only (never the application directory, the current directory,
@@ -337,7 +339,14 @@ public class Kernel32
     {
         try
         {
-            return LoadLibraryEx(System.IO.Path.Combine(Environment.SystemDirectory, fileName), IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);
+            string path = System.IO.Path.Combine(Environment.SystemDirectory, fileName);
+            IntPtr module = LoadLibraryEx(path, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);
+
+            // Windows 7 without KB2533623 rejects the flag: the same absolute path, its imports resolved from its folder.
+            if (module == IntPtr.Zero && Marshal.GetLastWin32Error() == ERROR_INVALID_PARAMETER)
+                module = LoadLibraryEx(path, IntPtr.Zero, LOAD_WITH_ALTERED_SEARCH_PATH);
+
+            return module;
         }
         catch (Exception e) when (e is EntryPointNotFoundException or ArgumentException)
         {

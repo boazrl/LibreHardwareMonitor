@@ -17,19 +17,15 @@
     <RepositoryUrl>https://github.com/LibreHardwareMonitor/LibreHardwareMonitor</RepositoryUrl>
     <LangVersion>latest</LangVersion>
     <PackageIcon>packageicon.png</PackageIcon>
-    <!-- Control-hub fork identity mark. AssemblyVersion is left derived from $(Version)
-         so strong-name/binding behavior is unchanged, but FileVersion and
-         InformationalVersion are bumped so a plain "File version" property check
-         self-identifies this build — no ring0 driver, no AMD FrameMetrics/atiadlxx.dll
-         call, no NVML PCIe throughput call, no NVML per-poll power-usage call.
+    <!-- Fork identity mark. AssemblyVersion is left derived from $(Version) so binding
+         behavior is unchanged, but FileVersion and InformationalVersion are bumped so a
+         plain "File version" property check self-identifies this build: no ring0 driver,
+         no InpOut, no AMD FrameMetrics call, no NVML PCIe throughput or per-poll power-usage
+         call, the VendorLibraries hook and switches.
 
-         The original stamp was added expecting it to show up in minidump module tables.
-         It does not: this assembly is managed and not NGen'd, so it never enters the
-         native module table — checked against 465 production dumps, it appears in zero of
-         them. So the stamp is for on-machine identification (file properties, support
-         diagnostics, logs) only; when attributing crash rates to a build, the discriminator
-         is the consuming app's release version. Still bump this on every behavioral change
-         so a machine in hand can be identified. -->
+         This assembly is managed and not NGen'd, so it never enters a native module table:
+         the stamp is for on-machine identification (file properties, support diagnostics,
+         logs, the host's own telemetry). Bump it on every behavioral change. -->
     <FileVersion>0.9.3.4</FileVersion>
     <InformationalVersion>0.9.3-cthub4+noring0-noinpout-noframemetrics-nopcie-nopower-vendorhook</InformationalVersion>
   </PropertyGroup>

@@ -17,6 +17,8 @@ namespace LibreHardwareMonitor.Interop;
 internal static class SystemLibrary
 {
     private const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800;
+    private const uint LOAD_WITH_ALTERED_SEARCH_PATH = 0x00000008;
+    private const int ERROR_INVALID_PARAMETER = 87;
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "LoadLibraryExW", ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -31,7 +33,14 @@ internal static class SystemLibrary
     {
         try
         {
-            return LoadLibraryEx(Path.Combine(Environment.SystemDirectory, fileName), IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);
+            string path = Path.Combine(Environment.SystemDirectory, fileName);
+            IntPtr module = LoadLibraryEx(path, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);
+
+            // Windows 7 without KB2533623 rejects the flag: the same absolute path, its imports resolved from its folder.
+            if (module == IntPtr.Zero && Marshal.GetLastWin32Error() == ERROR_INVALID_PARAMETER)
+                module = LoadLibraryEx(path, IntPtr.Zero, LOAD_WITH_ALTERED_SEARCH_PATH);
+
+            return module;
         }
         catch (Exception e) when (e is EntryPointNotFoundException or ArgumentException)
         {

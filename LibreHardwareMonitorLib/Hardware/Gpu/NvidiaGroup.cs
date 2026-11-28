@@ -27,8 +27,17 @@ internal class NvidiaGroup : IGroup
         if (!NvApi.IsAvailable)
             return;
 
-        using (VendorLibraries.Enter(VendorLibrary.NvApi, VendorStep.Enumerate))
-            Enumerate(settings);
+        try
+        {
+            using (VendorLibraries.Enter(VendorLibrary.NvApi, VendorStep.Enumerate))
+                Enumerate(settings);
+        }
+        catch
+        {
+            // This group is never added, so Close() never runs: shut NVML down here so a later Open() can retry it.
+            NvidiaML.Close();
+            throw;
+        }
     }
 
     private void Enumerate(ISettings settings)

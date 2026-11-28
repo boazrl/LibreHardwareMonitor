@@ -268,6 +268,8 @@ internal sealed class AmdGpu : GenericGpu
 
     public int BusNumber { get; }
 
+    internal int AdapterIndex => _adapterInfo.AdapterIndex;
+
     /// <inheritdoc />
     public override string DeviceId => _adapterInfo.PNPString;
 

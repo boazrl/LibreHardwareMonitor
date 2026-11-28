@@ -39,6 +39,8 @@ internal class AmdGpuGroup : IGroup
 
             if (_status == AtiAdlxx.ADLStatus.ADL_OK)
             {
+                using VendorLibraries.Scope enumerate = VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Enumerate);
+
                 int numberOfAdapters = 0;
                 AtiAdlxx.ADL2_Adapter_NumberOfAdapters_Get(_context, ref numberOfAdapters);
 
@@ -48,8 +50,6 @@ internal class AmdGpuGroup : IGroup
 
                 if (numberOfAdapters > 0)
                 {
-                    using VendorLibraries.Scope enumerate = VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Enumerate);
-
                     List<AmdGpu> potentialHardware = new();
 
                     AtiAdlxx.ADLAdapterInfo[] adapterInfo = new AtiAdlxx.ADLAdapterInfo[numberOfAdapters];
@@ -180,11 +180,15 @@ internal class AmdGpuGroup : IGroup
         if (_status != AtiAdlxx.ADLStatus.ADL_OK && _hardware.Count == 0)
             return;
 
-        using VendorLibraries.Scope close = VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Close);
         try
         {
             foreach (AmdGpu gpu in _hardware)
-                gpu.Close();
+            {
+                using (VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Close, gpu.AdapterIndex))
+                    gpu.Close();
+            }
+
+            using VendorLibraries.Scope close = VendorLibraries.Enter(VendorLibrary.Adl, VendorStep.Close);
 
             if (_status == AtiAdlxx.ADLStatus.ADL_OK && _context != IntPtr.Zero)
                 AtiAdlxx.ADL2_Main_Control_Destroy(_context);

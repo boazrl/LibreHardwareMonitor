@@ -151,7 +151,10 @@ internal class IntelGpuGroup : IGroup
                         _report.Append("Integrated: ");
                         _report.AppendLine(deviceInfo.Integrated.ToString(CultureInfo.InvariantCulture));
 
-                        if (deviceInfo.Integrated)
+                        // HybridIntegrated is set only for the integrated adapter of a hybrid (iGPU + dGPU) system. Without
+                        // IGCL nothing else lists an Intel adapter, so a non-hybrid iGPU (an Intel-only PC) or an Arc card
+                        // would disappear: keep those on the D3D path, as earlier versions did.
+                        if (deviceInfo.Integrated || !gclInitialized)
                         {
                             // It may seem strange to only use the first cpu here, but in-case we have a multi cpu system with integrated graphics (does that exist?),
                             // we would pick up the multiple device identifiers above and would add one instance for each CPU.

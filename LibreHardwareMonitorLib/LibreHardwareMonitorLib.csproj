@@ -26,6 +26,8 @@
          This assembly is managed and not NGen'd, so it never enters a native module table:
          the stamp is for on-machine identification (file properties, support diagnostics,
          logs, the host's own telemetry). Bump it on every behavioral change. -->
+    <!-- Source paths in the DLL's debug directory and the PDB are mapped, so a build never embeds the build PC's folders. -->
+    <PathMap>$(MSBuildProjectDirectory)=/_/LibreHardwareMonitorLib</PathMap>
     <FileVersion>0.9.3.4</FileVersion>
     <InformationalVersion>0.9.3-cthub4+noring0-noinpout-noframemetrics-nopcie-nopower-vendorhook</InformationalVersion>
   </PropertyGroup>

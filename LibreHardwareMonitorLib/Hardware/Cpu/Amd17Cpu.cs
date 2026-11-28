@@ -141,8 +141,12 @@ internal sealed class Amd17Cpu : AmdCpu
             _avgClockEffcetive = new Sensor("Cores (Average Effective)", _cpu._sensorTypeIndex[SensorType.Clock]++, SensorType.Clock, _cpu, _cpu._settings);
 
             _cpu.ActivateSensor(_packagePower);
-            _cpu.ActivateSensor(_avgClock);
-            _cpu.ActivateSensor(_avgClockEffcetive);
+            // Both averages come from MSR reads; without the PawnIO module they can only read 0.
+            if (_cpu._pawnModule.IsLoaded)
+            {
+                _cpu.ActivateSensor(_avgClock);
+                _cpu.ActivateSensor(_avgClockEffcetive);
+            }
 
             foreach (KeyValuePair<uint, RyzenSMU.SmuSensorType> sensor in _cpu._smu.GetPmTableStructure())
             {
@@ -649,7 +653,10 @@ internal sealed class Amd17Cpu : AmdCpu
             _vcore = new Sensor("Core #" + CoreId + " VID", cpu._sensorTypeIndex[SensorType.Voltage]++, SensorType.Voltage, cpu, cpu._settings);
 
             cpu.ActivateSensor(_clock);
-            cpu.ActivateSensor(_clockEffective);
+
+            // The effective clock comes from the MPERF/APERF MSRs; without the PawnIO module it can only read 0.
+            if (cpu._pawnModule.IsLoaded)
+                cpu.ActivateSensor(_clockEffective);
             cpu.ActivateSensor(_multiplier);
             cpu.ActivateSensor(_power);
             cpu.ActivateSensor(_vcore);
